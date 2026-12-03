@@ -11,11 +11,13 @@ on:
   push:
     branches:
       - 'release/dev'
+      - 'release/qa'
       - 'release/prd'
       - main
   pull_request:
     branches:
       - 'release/dev'
+      - 'release/qa'
       - 'release/prd'
       - main
   workflow_dispatch:
@@ -45,7 +47,7 @@ jobs:
       - name: Checkout backend
         uses: actions/checkout@v4
         with:
-          repository: Rural-Environmental-Registry/rer-dsp-backend
+          repository: Rural-Environmental-Registry/dsp-backend
           ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
           token: ${{ secrets.DSP_SIBLING_REPOS_TOKEN }}
           path: rer-dsp-backend
@@ -53,7 +55,7 @@ jobs:
       - name: Checkout frontend
         uses: actions/checkout@v4
         with:
-          repository: Rural-Environmental-Registry/rer-dsp-frontend
+          repository: Rural-Environmental-Registry/dsp-frontend
           ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
           token: ${{ secrets.DSP_SIBLING_REPOS_TOKEN }}
           path: rer-dsp-frontend
@@ -61,7 +63,7 @@ jobs:
       - name: Checkout job-data-migration
         uses: actions/checkout@v4
         with:
-          repository: Rural-Environmental-Registry/rer-dsp-job-data-migration
+          repository: Rural-Environmental-Registry/dsp-job-data-migration
           ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
           token: ${{ secrets.DSP_SIBLING_REPOS_TOKEN }}
           path: rer-dsp-job-data-migration
@@ -77,6 +79,7 @@ jobs:
           BRANCH="${{ github.event_name == 'pull_request' && github.base_ref || github.ref_name }}"
           case "$BRANCH" in
             release/dev) echo "tag=${VERSION}-dev" >> "$GITHUB_OUTPUT" ;;
+            release/qa)  echo "tag=${VERSION}-qa" >> "$GITHUB_OUTPUT" ;;
             release/prd) echo "tag=${VERSION}-prd" >> "$GITHUB_OUTPUT" ;;
             main)        echo "tag=${VERSION}" >> "$GITHUB_OUTPUT"; echo "latest=true" >> "$GITHUB_OUTPUT" ;;
             *)           echo "tag=${VERSION}-pr" >> "$GITHUB_OUTPUT" ;;
@@ -89,6 +92,8 @@ jobs:
       - name: Set up Docker Buildx (allow network.host for GeoServer builds)
         uses: docker/setup-buildx-action@v3
         with:
+          # Buildx fixado em 0.37.1: versoes mais novas rejeitam o network.host dos builds do GeoServer (mesmo ajuste de 060c850 na develop).
+          version: v0.37.1
           buildkitd-flags: --allow-insecure-entitlement network.host
 
       - name: Log in to GHCR
