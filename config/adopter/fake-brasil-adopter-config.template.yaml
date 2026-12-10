@@ -70,8 +70,8 @@ etl:
     display_name: Área consolidada
     group_key: environmental_layers
     active_default: false
-    color: '#CA8A04'
-    fill_color: '#FEF08A'
+    color: '#DDDDDD'
+    fill_color: '#DDDDDD'
   - source_table: geo.vegetacao_nativa
     primary_key: cd_feicao
     parent_key: cd_imovel
@@ -127,7 +127,7 @@ installation:
       layer: area_consolidada
       label: Área consolidada
       unit_of_measurement: ha
-      accent_color: '#CA8A04'
+      accent_color: '#DDDDDD'
     theme_2:
       layer: vegetacao_nativa
       label: Vegetação nativa
