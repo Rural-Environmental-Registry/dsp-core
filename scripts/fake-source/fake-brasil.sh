@@ -287,10 +287,10 @@ main_menu() {
       "Apply test profiles to the data"
     ui_menu_entry 4 "Check status" \
       "Container, JDBC, meshes, properties, features, and defects"
-    ui_menu_entry 5 "Manage infrastructure" \
-      "Stop the environment or remove data"
-    ui_menu_entry 6 "Generate DSP configuration" \
+    ui_menu_entry 5 "Generate DSP configuration" \
       "adopter-config.yaml (JDBC, municipalities, environmental features)"
+    ui_menu_entry 6 "Manage infrastructure" \
+      "Stop the environment or remove data"
     echo "  [0] Exit"
     echo ""
     ui_divider
@@ -307,8 +307,8 @@ main_menu() {
       2) aoi_menu; ui_press_enter ;;
       3) inject_menu; ui_press_enter ;;
       4) show_status; ui_press_enter ;;
-      5) teardown_menu; ui_press_enter ;;
-      6) adopter_config_menu; ui_press_enter ;;
+      5) adopter_config_menu; ui_press_enter ;;
+      6) teardown_menu; ui_press_enter ;;
       0|q|Q) set -e; echo "Goodbye."; exit 0 ;;
       *) warn "Invalid option."; ui_press_enter "Press ENTER to continue..." ;;
     esac

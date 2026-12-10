@@ -21,7 +21,7 @@ The menu covers IBGE meshes, AOI load, defect injection, JDBC status, and stoppi
 
 Shortcuts without the menu: `./scripts/fake-source/fake-brasil.sh malhas`, `./scripts/fake-source/fake-brasil.sh status`, `./scripts/fake-source/fake-brasil.sh down` (stop containers), `./scripts/fake-source/fake-brasil.sh adopter-config` (write the DSP YAML).
 
-To delete Postgres volumes (database data, not the IBGE cache in `cache/`): `./scripts/fake-source/bin/teardown-fake-source.sh --volumes` or menu option **5**.
+To delete Postgres volumes (database data, not the IBGE cache in `cache/`): `./scripts/fake-source/bin/teardown-fake-source.sh --volumes` or menu option **6**.
 
 ## Start and load meshes
 
@@ -64,7 +64,7 @@ Optional variables: `FAKE_BRASIL_SOURCE_HOST_PORT`, `FAKE_BRASIL_SOURCE_DB`, `FA
 
 The generator only writes `config/adopter/adopter-config.yaml`. It does **not** call `apply_adopter_config.py`. Then run `./config.sh` and choose **1**.
 
-Recommended order: meshes (menu **1**) → AOI (menu **2**, with or without municipality linking and with or without CAR features) → generate YAML (menu **6**, same choices) → `./config.sh` option 1.
+Recommended order: meshes (menu **1**) → AOI (menu **2**, with or without municipality linking and with or without CAR features) → generate YAML (menu **5**, same choices) → `./config.sh` option 1.
 
 ```bash
 ./scripts/fake-source/fake-brasil.sh adopter-config --guided

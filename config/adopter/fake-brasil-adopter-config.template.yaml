@@ -1,5 +1,5 @@
 # DSP template for the fake Brasil JDBC source.
-# Written by scripts/fake-source (menu option 6 or generate-fake-adopter-config.sh).
+# Written by scripts/fake-source (menu option 5 or generate-fake-adopter-config.sh).
 # Edit the active YAML or run the generator again. Do not apply it from here: use ./config.sh option 1.
 
 environment:
