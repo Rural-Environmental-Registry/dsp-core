@@ -1,4 +1,6 @@
 -- Spring Batch 5.2.x + SYNC_STATE in schema data_migration (PostgreSQL).
+-- Exclusive to rer-dsp-job-data-migration. The geo-file job uses schema
+-- geo_file_generation (see 03_geo_file_generation_batch.sql).
 -- The job uses spring.batch.jdbc.initialize-schema=never.
 --
 -- A copy of this file also lives in rer-dsp-job-data-migration at
