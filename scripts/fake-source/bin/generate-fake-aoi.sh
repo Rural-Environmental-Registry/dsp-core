@@ -575,8 +575,20 @@ COMPLEX_PCT_FRAC="$(LC_NUMERIC=C awk -v p="$COMPLEX_PCT" 'BEGIN { printf "%.8f",
 
 ensure_fake_source_postgres
 
-MUN_COUNT="$(psql_exec -t -A -c "SELECT count(*)::text FROM geo.municipio")"
-[[ "${MUN_COUNT:-0}" -gt 0 ]] || fail "geo.municipio is empty. Run generate-fake-source.sh first."
+# query_to_xml plans the count only when the table exists. A direct FROM fails
+# at planning time and hides the message below.
+if [[ "$LINK_MUN" == 1 ]]; then
+  MUN_COUNT="$(psql_exec -t -A -c "
+SELECT CASE
+  WHEN to_regclass('geo.municipio') IS NULL THEN '0'
+  ELSE (xpath('//c/text()', query_to_xml(
+    'SELECT count(*)::bigint AS c FROM geo.municipio', false, true, ''
+  )))[1]::text
+END
+")"
+  MUN_COUNT="${MUN_COUNT//$'\r'/}"
+  [[ "${MUN_COUNT:-0}" -gt 0 ]] || fail "geo.municipio is missing. Use [1] Initialize environment first."
+fi
 
 if [[ "${GUIDED_UI:-0}" == 1 ]]; then
   ui_log_header

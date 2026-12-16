@@ -56,7 +56,7 @@ def apply_link_mun(config: dict[str, Any], link_mun: bool) -> None:
         aoi["where_clause"] = AOI_WHERE_LINKED
         layer_where = LAYER_WHERE_LINKED
     else:
-        aoi.pop("territory_level_3_column", None)
+        aoi["territory_level_3_column"] = None
         aoi["where_clause"] = "1=1"
         layer_where = LAYER_WHERE_ALL
     for entry in config["etl"].get("layers") or []:

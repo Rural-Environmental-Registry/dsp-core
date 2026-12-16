@@ -66,6 +66,10 @@ flowchart LR
   style thisRepo fill:#fef9c3,stroke:#ca8a04,stroke-width:2px,color:#713f12
 ```
 
+## Reference measurement (1M properties)
+
+Simulated Brazil load: time and disk per stage — [measurement-1m-properties.md](measurement-1m-properties.md).
+
 ## Purpose
 
 Operational entry point of the DSP. It prepares databases, GeoServer, the nginx gateway and adopter configuration, and orchestrates the other modules via Docker Compose.

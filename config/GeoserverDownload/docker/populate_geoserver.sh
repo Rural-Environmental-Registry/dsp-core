@@ -644,6 +644,85 @@ sync_layer_from_config() {
   publish_layer "$layer_name" "$table_name" "$style_name" "$srs"
 }
 
+# Safe to interpolate: names come from information_schema and must be plain identifiers.
+is_safe_identifier() {
+  [[ "$1" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]
+}
+
+# Layer tables that point at an area of interest. The view adds territory_level_3_id
+# so an L3 WFS filter does not have to list every property id.
+list_aoi_linked_tables() {
+  if ! command -v psql >/dev/null 2>&1; then
+    return 0
+  fi
+  PGPASSWORD="${DB_PASSWORD}" psql -h "${DB_HOST}" -p "${DB_PORT}" -U "${DB_USER}" -d "${DB_NAME}" -Atqc "
+    SELECT c.table_name
+      FROM information_schema.columns c
+      JOIN information_schema.tables t
+        ON t.table_schema = c.table_schema
+       AND t.table_name = c.table_name
+     WHERE c.table_schema = '${DB_SCHEMA}'
+       AND c.column_name = 'area_of_interest_id'
+       AND t.table_type = 'BASE TABLE'
+       AND c.table_name <> 'area_of_interest'
+     ORDER BY c.table_name;
+  "
+}
+
+table_srid() {
+  local table_name=$1
+  PGPASSWORD="${DB_PASSWORD}" psql -h "${DB_HOST}" -p "${DB_PORT}" -U "${DB_USER}" -d "${DB_NAME}" -Atqc "
+    SELECT srid FROM geometry_columns
+     WHERE f_table_schema = '${DB_SCHEMA}'
+       AND f_table_name = '${table_name}'
+       AND srid > 0
+     LIMIT 1;
+  " 2>/dev/null || true
+}
+
+create_aoi_linked_level3_view() {
+  local table_name=$1
+  local view_name="v_${table_name}_l3"
+  PGPASSWORD="${DB_PASSWORD}" psql -h "${DB_HOST}" -p "${DB_PORT}" -U "${DB_USER}" -d "${DB_NAME}" -v ON_ERROR_STOP=1 -c "
+    CREATE OR REPLACE VIEW \"${DB_SCHEMA}\".\"${view_name}\" AS
+    SELECT camada.*, imovel.territory_level_3_id
+      FROM \"${DB_SCHEMA}\".\"${table_name}\" camada
+      JOIN \"${DB_SCHEMA}\".area_of_interest imovel
+        ON imovel.id = camada.area_of_interest_id;
+  "
+}
+
+publish_aoi_linked_level3_views() {
+  local table_name view_name srid srs geom_kind style_name sld
+
+  if ! command -v psql >/dev/null 2>&1; then
+    echo "psql is not available; skipping L3 area-of-interest views."
+    return 0
+  fi
+
+  while IFS= read -r table_name; do
+    [ -n "$table_name" ] || continue
+    if ! is_safe_identifier "$table_name" || ! is_safe_identifier "$DB_SCHEMA"; then
+      echo "Skipping unsafe identifier '${DB_SCHEMA}.${table_name}'"
+      continue
+    fi
+    srid=$(table_srid "$table_name")
+    if [ -z "$srid" ]; then
+      echo "Skipping '${table_name}': geometry_columns has no SRID."
+      continue
+    fi
+    view_name="v_${table_name}_l3"
+    echo "Creating view ${DB_SCHEMA}.${view_name} for ${table_name}"
+    create_aoi_linked_level3_view "$table_name"
+    style_name="dsp_${view_name}"
+    geom_kind=$(detect_geometry_kind "$table_name")
+    sld=$(build_sld_for_kind "$geom_kind" "$style_name" "#666666" "transparent" "1")
+    ensure_style "$style_name" "$sld"
+    srs="EPSG:${srid}"
+    publish_layer "$view_name" "$view_name" "$style_name" "$srs"
+  done < <(list_aoi_linked_tables)
+}
+
 SKIPPED_LAYERS=0
 
 echo "=== DSP GeoServer Download populate ==="
@@ -667,6 +746,10 @@ fi
 for wms_id in "${WMS_IDS[@]}"; do
   sync_layer_from_config "$wms_id"
 done
+
+echo ""
+echo "=== L3 views for layers linked to an area of interest ==="
+publish_aoi_linked_level3_views
 
 echo ""
 echo "Done. WFS: ${GEOSERVER_URL}/${WORKSPACE_NAME}/wfs"

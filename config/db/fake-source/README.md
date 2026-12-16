@@ -2,6 +2,8 @@
 
 PostGIS with an **L1/L2/L3** hierarchy in schema `geo`, for migration tests without a production database.
 
+A measured 1,000,000-property run (time and disk per stage) is in [measurement-1m-properties.md](../../../measurement-1m-properties.md).
+
 | Level | Table | PK |
 |-------|--------|-----|
 | L1 | `geo.pais` | `cd_pais` (`BR`) |
