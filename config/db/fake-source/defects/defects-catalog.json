@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "defects": {
+    "aoi-geom-null": {
+      "tables": ["geo.limite_imovel"],
+      "severity": "high",
+      "description": "Property geometry is set to NULL.",
+      "revert": "Create/Replace in generate-fake-aoi.sh, or fix the row by hand."
+    },
+    "aoi-geom-empty": {
+      "tables": ["geo.limite_imovel"],
+      "severity": "high",
+      "description": "MULTIPOLYGON EMPTY on the property boundary.",
+      "revert": "Create/Replace on the AOI load."
+    },
+    "aoi-geom-invalid": {
+      "tables": ["geo.limite_imovel"],
+      "severity": "high",
+      "description": "Self-intersecting ring (bowtie) in EPSG:4674.",
+      "revert": "Create/Replace on the AOI load."
+    },
+    "aoi-mun-orphan": {
+      "tables": ["geo.limite_imovel"],
+      "severity": "medium",
+      "description": "cd_mun that does not exist in geo.municipio.",
+      "revert": "Fix cd_mun or reload with link_mun."
+    },
+    "aoi-dt-inverted": {
+      "tables": ["geo.limite_imovel"],
+      "severity": "medium",
+      "description": "dt_atualizacao earlier than dt_criacao.",
+      "revert": "Fix dates or Create/Replace."
+    },
+    "aoi-status-unknown": {
+      "tables": ["geo.limite_imovel"],
+      "severity": "low",
+      "description": "status outside ATIVO/PENDENTE/SUSPENSO/CANCELADO.",
+      "revert": "Fix status or Create/Replace."
+    },
+    "uf-sigla-mismatch": {
+      "tables": ["geo.limite_imovel"],
+      "severity": "medium",
+      "description": "UF prefix on cd_imovel does not match the linked municipality acronym.",
+      "revert": "Fix cd_imovel or run link_mun again."
+    },
+    "car-orphan-feicao": {
+      "tables": ["geo.area_consolidada"],
+      "severity": "high",
+      "description": "Feature whose cd_imovel has no parent in limite_imovel.",
+      "revert": "DELETE the feature or Create/Replace with car_layers."
+    },
+    "car-missing-vegetacao": {
+      "tables": ["geo.vegetacao_nativa"],
+      "severity": "medium",
+      "description": "Removes vegetacao_nativa from properties that still have a boundary and other features.",
+      "revert": "Regenerate features (Create/Replace or refresh CAR)."
+    },
+    "car-geom-outside-limit": {
+      "tables": ["geo.area_consolidada"],
+      "severity": "medium",
+      "description": "Part of the consolidated area shifted outside the property boundary.",
+      "revert": "Create/Replace or recompute the feature."
+    },
+    "mun-geom-invalid": {
+      "tables": ["geo.municipio"],
+      "severity": "high",
+      "description": "Invalid geometry (bowtie) on a municipality with at least 3 linked properties in the source (ideally ≥10).",
+      "revert": "generate-fake-source.sh (reloads IBGE meshes)."
+    }
+  },
+  "profiles": {
+    "smoke-aoi": {
+      "description": "Properties with NULL, empty, or invalid (bowtie) geometry, orphan municipality, and inverted date.",
+      "defects": [
+        { "id": "aoi-geom-null", "count": 2 },
+        { "id": "aoi-geom-empty", "count": 1 },
+        { "id": "aoi-geom-invalid", "count": 1 },
+        { "id": "aoi-mun-orphan", "count": 1 },
+        { "id": "aoi-dt-inverted", "count": 1 }
+      ]
+    },
+    "smoke-car": {
+      "description": "Orphan feature, missing vegetation, and polygon outside the boundary.",
+      "defects": [
+        { "id": "car-orphan-feicao", "count": 1 },
+        { "id": "car-missing-vegetacao", "count": 1 },
+        { "id": "car-geom-outside-limit", "count": 1 }
+      ],
+      "requires_car_layers": true
+    },
+    "smoke-territory": {
+      "description": "One municipality with invalid geometry (≥3 linked properties; ideally ≥10).",
+      "defects": [{ "id": "mun-geom-invalid", "count": 1 }]
+    },
+    "demo-misto": {
+      "description": "Union of smoke-aoi, smoke-car, and smoke-territory.",
+      "defects": [
+        { "id": "aoi-geom-null", "count": 2 },
+        { "id": "aoi-geom-empty", "count": 1 },
+        { "id": "aoi-geom-invalid", "count": 1 },
+        { "id": "aoi-mun-orphan", "count": 1 },
+        { "id": "aoi-dt-inverted", "count": 1 },
+        { "id": "car-orphan-feicao", "count": 1 },
+        { "id": "car-missing-vegetacao", "count": 1 },
+        { "id": "car-geom-outside-limit", "count": 1 },
+        { "id": "mun-geom-invalid", "count": 1 }
+      ],
+      "requires_car_layers": true
+    }
+  }
+}

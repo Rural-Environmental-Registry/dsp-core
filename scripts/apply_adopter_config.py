@@ -148,7 +148,9 @@ def write_adopter_config(
 ) -> None:
     """Write adopter YAML using the template key order."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(dump_yaml(deep_merge(template, values)), encoding="utf-8")
+    merged = deep_merge(template, values)
+    drop_omitted_optional_placeholders(merged, values)
+    path.write_text(dump_yaml(merged), encoding="utf-8")
 
 
 def unquote_dotenv_value(value: str) -> str:
@@ -234,6 +236,21 @@ def get(data: dict[str, Any], *keys: str, default: Any = None) -> Any:
     return value
 
 
+# Optional ETL columns. The example keeps a <source_...> hint for the wizard.
+# A filled config may omit them; merging the example must not put the hint back.
+OPTIONAL_PLACEHOLDER_FIELDS = frozenset({
+    "updated_at_column",
+    "territory_level_3_column",
+    "label_column",
+})
+
+
+def is_source_placeholder(value: Any) -> bool:
+    return isinstance(value, str) and (
+        "<source_" in value or value == "source_schema.source_table"
+    )
+
+
 def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
     """Fill missing keys from base without overwriting override values."""
     merged = copy.deepcopy(base)
@@ -247,6 +264,44 @@ def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]
         else:
             merged[key] = copy.deepcopy(value)
     return merged
+
+
+def drop_omitted_optional_placeholders(merged: Any, override: Any) -> None:
+    """Drop example hints for optional columns the filled config left out."""
+    if isinstance(merged, dict):
+        override_dict = override if isinstance(override, dict) else {}
+        for key in list(merged):
+            if (
+                key in OPTIONAL_PLACEHOLDER_FIELDS
+                and key not in override_dict
+                and is_source_placeholder(merged[key])
+            ):
+                del merged[key]
+                continue
+            drop_omitted_optional_placeholders(merged[key], override_dict.get(key))
+        return
+    if isinstance(merged, list):
+        override_list = override if isinstance(override, list) else []
+        for index, item in enumerate(merged):
+            child = override_list[index] if index < len(override_list) else None
+            drop_omitted_optional_placeholders(item, child)
+
+
+def clear_optional_placeholders(node: Any) -> bool:
+    """Turn an optional column that is still the example hint into null."""
+    changed = False
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in OPTIONAL_PLACEHOLDER_FIELDS and is_source_placeholder(value):
+                node[key] = None
+                changed = True
+            elif clear_optional_placeholders(value):
+                changed = True
+    elif isinstance(node, list):
+        for item in node:
+            if clear_optional_placeholders(item):
+                changed = True
+    return changed
 
 
 def _read_clipboard() -> str:
@@ -2104,13 +2159,6 @@ def apply_screen_text_overrides(
                     target["label"] = theme["label"]
                 if "placeholder" in theme:
                     target["placeholder"] = theme["placeholder"]
-        for yaml_key, json_key in (
-            ("level1_section_title", "level1SectionTitle"),
-            ("level2_section_title", "level2SectionTitle"),
-            ("filter_by_title", "filterByTitle"),
-        ):
-            if yaml_key in downloads_yaml:
-                downloads[json_key] = downloads_yaml[yaml_key]
 
 
 def ask_screen_text_fields(screens: dict[str, Any]) -> None:
@@ -2148,7 +2196,7 @@ def ask_screen_text_fields(screens: dict[str, Any]) -> None:
         )
 
     print("\n  --- Downloads screen labels ---")
-    print("  Text shown on filters and section headers in the downloads screen.")
+    print("  Text shown on filters in the downloads screen.")
     downloads = screens.setdefault("downloads", {})
     theme = downloads.setdefault("theme", {})
     theme["label"] = ask_field(
@@ -2159,26 +2207,6 @@ def ask_screen_text_fields(screens: dict[str, Any]) -> None:
     theme["placeholder"] = ask_field(
         "Downloads theme placeholder", theme.get("placeholder", "All themes"),
         "Placeholder for the theme filter on the downloads screen.",
-        "the downloads screen",
-    )
-    downloads["level1_section_title"] = ask_field(
-        "Downloads level 1 section title",
-        downloads.get(
-            "level1_section_title",
-            "Select the continent you want to access for Downloads",
-        ),
-        "Introductory text for territorial level 1 on the downloads screen.",
-        "the downloads screen",
-    )
-    downloads["level2_section_title"] = ask_field(
-        "Downloads level 2 section title",
-        downloads.get("level2_section_title", "Options for the selected continent"),
-        "Introductory text for territorial level 2 on the downloads screen.",
-        "the downloads screen",
-    )
-    downloads["filter_by_title"] = ask_field(
-        "Downloads filter-by title", downloads.get("filter_by_title", "Filter by:"),
-        "Prefix shown before download filters.",
         "the downloads screen",
     )
 
@@ -2963,6 +2991,7 @@ def apply_config(root: Path, active: Path, *, quiet: bool = False) -> None:
     example = root / "config/adopter/adopter-config.yaml.example"
     template = yaml.safe_load(example.read_text(encoding="utf-8"))
     values = yaml.safe_load(active.read_text(encoding="utf-8"))
+    optional_cleared = clear_optional_placeholders(values)
     paths = component_config_paths(root)
     validate_component_repositories(root)
     ensure_fixed_aoi_area_column(values)
@@ -2970,7 +2999,7 @@ def apply_config(root: Path, active: Path, *, quiet: bool = False) -> None:
     theme_count = get(values, "installation", "kpis", "theme_count", default=0)
     validate_theme_kpis(values)
     config_changed = reset_disabled_themes(values, template, theme_count)
-    config_changed = sync_map_layer_names(values) or config_changed
+    config_changed = sync_map_layer_names(values) or config_changed or optional_cleared
     etl = values.get("etl")
     if isinstance(etl, dict) and etl.pop("jobs", None) is not None:
         config_changed = True
