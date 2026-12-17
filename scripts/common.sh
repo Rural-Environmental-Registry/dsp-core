@@ -923,6 +923,35 @@ apply_area_of_interest_schema_if_missing() {
   fi
 }
 
+dsp_matview_exists() {
+  local view="$1"
+  docker compose --env-file .env exec -T dsp-db \
+      psql -U "${DSP_DB_USER:-dsp}" -d "${DSP_DB_NAME:-dsp-db}" -tAc \
+      "SELECT 1 FROM pg_matviews WHERE schemaname = 'dsp' AND matviewname = '${view}'" \
+      2>/dev/null | grep -q '^1$'
+}
+
+# Init SQL in the dsp-db image only runs on an empty volume. Existing installs
+# get the totalizer views by applying the same file once (IF NOT EXISTS).
+apply_totalizer_matviews_if_missing() {
+  local sql="$ROOT_DIR/config/db/dsp-db/04_totalizer_matviews.sql"
+  if dsp_matview_exists mv_aoi_total_by_level3 && dsp_matview_exists mv_kpi_total_by_level3; then
+    return 0
+  fi
+  info "Applying totalizer materialized views on dsp-db..."
+  if [ ! -f "$sql" ]; then
+    error "Missing ${sql}"
+    exit 1
+  fi
+  if ! docker compose --env-file .env exec -T dsp-db \
+      psql -U "${DSP_DB_USER:-dsp}" -d "${DSP_DB_NAME:-dsp-db}" -v ON_ERROR_STOP=1 \
+      < "$sql"; then
+    error "Failed to apply totalizer materialized views on dsp-db."
+    docker compose --env-file .env logs --tail 40 dsp-db || true
+    exit 1
+  fi
+}
+
 validate_positive_integer() {
   local label="$1"
   local value="$2"
@@ -1869,6 +1898,7 @@ start_databases_and_wait() {
   ok "dsp-geoserver-db ready"
 
   apply_area_of_interest_schema_if_missing
+  apply_totalizer_matviews_if_missing
 
   ok "Databases are ready"
 }
