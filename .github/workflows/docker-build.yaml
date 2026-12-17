@@ -9,11 +9,13 @@ on:
   push:
     branches:
       - 'release/dev'
+      - 'release/qa'
       - 'release/prd'
       - main
   pull_request:
     branches:
       - 'release/dev'
+      - 'release/qa'
       - 'release/prd'
       - main
   workflow_dispatch:
@@ -73,6 +75,7 @@ jobs:
           BRANCH="${{ github.event_name == 'pull_request' && github.base_ref || github.ref_name }}"
           case "$BRANCH" in
             release/dev) echo "tag=${VERSION}-dev" >> "$GITHUB_OUTPUT" ;;
+            release/qa)  echo "tag=${VERSION}-qa" >> "$GITHUB_OUTPUT" ;;
             release/prd) echo "tag=${VERSION}-prd" >> "$GITHUB_OUTPUT" ;;
             main)        echo "tag=${VERSION}" >> "$GITHUB_OUTPUT"; echo "latest=true" >> "$GITHUB_OUTPUT" ;;
             *)           echo "tag=${VERSION}-pr" >> "$GITHUB_OUTPUT" ;;
