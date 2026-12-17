@@ -33,6 +33,8 @@ KEEP_MIGRATION_SERVICE="${KEEP_MIGRATION_SERVICE:-false}"
 
 if [ "$SETUP_MODE" = "demo" ]; then
   info "Mode: demonstration (built-in seed)"
+elif [ "$SETUP_MODE" = "rer" ]; then
+  info "Mode: RER — first migration runs during setup, then data re-sync and download file generation every 2 minutes (${MIGRATION_CRON})"
 elif [ "$WILL_MIGRATE" = "true" ]; then
   info "Mode: real adopter — first migration runs during setup (${MIGRATION_EXECUTION_MODE:-once})"
 else
@@ -42,8 +44,8 @@ else
   fi
 fi
 
-MIGRATION_CONFIG_EXAMPLE="$ROOT_DIR/config/Job-Data-Migration/application/application.yaml.example"
-MIGRATION_CONFIG="$ROOT_DIR/config/Job-Data-Migration/application/application.yaml"
+MIGRATION_CONFIG_EXAMPLE="$(dsp_migration_config_dir)/application/application.yaml.example"
+MIGRATION_CONFIG="$(dsp_migration_config_dir)/application/application.yaml"
 
 if [ "$SETUP_MODE" = "demo" ]; then
   step_header 4 "Adopter configs (quickstart UI / map layers)"

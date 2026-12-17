@@ -2,6 +2,8 @@
 
 The **DSP — Data Sharing Platform** is a generic platform for public consultation of geospatial data. Inspired by the experience of the [Rural Environmental Registry Public Consultation (CAR)](https://consulta.car.gov.br/), it was designed so that different organizations can publish, explore, and share their own data through a reusable and configurable solution.
 
+The RER (Rural Environmental Registry — Digital Public Good) is a modern, comprehensive solution for managing rural environmental registrations. Built as a digital public good, it provides a robust and scalable platform for registering rural land properties with full geospatial support.
+
 *Digital Public Good · Open Source · Reusable*
 
 ## The DSP in brief
