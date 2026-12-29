@@ -97,7 +97,7 @@ Process:
 - Approval by author: a pull request opened by the DTP team is approved and merged by the automation GitHub App once the checks are green; a pull request opened by anyone else needs approval from a different person, who also merges: **in rollout**.
 - Merge through the `app` route (GitHub App): **in rollout**. The image build in `docker-build.yaml` is **in use**.
 - After the build, image tags are updated through a pull request to the infrastructure repository (private), only in the DEV image list: **in rollout**.
-- No branch protection rule is changed by this flow; the rules are applied by the workflows and checks: **in rollout**.
+- No branch protection rule is changed by this flow; the rules are applied by the workflows and checks: **in use**.
 
 ## License
 
