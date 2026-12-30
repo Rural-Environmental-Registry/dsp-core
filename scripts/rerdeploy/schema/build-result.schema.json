@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "build-result",
+  "description": "Resultado do Workflow_Build: commit, versão, imagens com Digest e SHAs dos repositórios irmãos.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["versao_esquema", "repositorio", "commit", "branch", "run_id", "versao", "tag", "imagens", "irmaos"],
+  "properties": {
+    "versao_esquema": { "const": 1 },
+    "repositorio": { "type": "string", "minLength": 1 },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "branch": { "type": "string", "minLength": 1 },
+    "run_id": { "type": "integer", "minimum": 0 },
+    "versao": { "type": "string", "minLength": 1 },
+    "tag": { "type": "string", "minLength": 1 },
+    "imagens": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["servico", "imagem", "digest"],
+        "properties": {
+          "servico": { "type": "string", "minLength": 1 },
+          "imagem": { "type": "string", "minLength": 1 },
+          "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "irmaos": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+    }
+  }
+}
