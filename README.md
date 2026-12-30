@@ -88,7 +88,7 @@ Structure:
 
 - GitHub Actions in the build workflow pinned by commit SHA, and Dependabot (`github-actions`) keeping them up to date: **in use**. See [`docker-build.yaml`](.github/workflows/docker-build.yaml) and [`dependabot.yml`](.github/dependabot.yml).
 - Reusable workflows hosted by this repository and called by the DSP service repositories (pinned by SHA): `verificacao-promocao.yml`, `fluxo-central-deploy.yml` and the sibling check (`Check_Irmaos_DSP`): **in rollout**.
-- Python package `scripts/rerdeploy/`: the modules `kustomize_images` (line-based edit of the `images:` block of a `kustomization.yaml`) and `pr_infra` (branch, title, body and plan of the infrastructure pull request) are **in use**, covered by unit tests in `tests/unit/`. The remaining modules are **in rollout**.
+- Python package `scripts/rerdeploy/`: the modules `kustomize_images` (line-based edit of the `images:` block of a `kustomization.yaml`), `pr_infra` (branch, title, body and plan of the infrastructure pull request), `sanitizar` (masks private keys, tokens, `10.x.x.x` IPs and internal hosts in reports and comments) and `retry` (one build retry per commit for transient failures, and API calls with 5, 15 and 45 second backoff) are **in use**, covered by unit tests in `tests/unit/`. The remaining modules are **in rollout**.
 - Test workflow [`testes.yml`](.github/workflows/testes.yml) (pytest, actionlint, and zizmor failing only on actions not pinned by a full commit SHA, configured in [`zizmor.yml`](.github/zizmor.yml)): **in use**, runs on every pull request.
 - The `config/manifesto.yaml` manifest: **in rollout**.
 
