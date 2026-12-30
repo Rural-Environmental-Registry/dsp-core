@@ -95,7 +95,7 @@ Structure:
 Process:
 
 - Changes go to `develop` first; promotion is a pull request from `develop` to `release/dev`: **in use** (manual).
-- Automatic promotion check (`verificacao-promocao.yml`): **in rollout**.
+- Automatic promotion check (`verificacao-promocao.yml`): **in rollout (skeleton)**. The reusable workflow exists with its inputs and no logic yet, and no repository calls it.
 - Approval by author: a pull request opened by the DTP team is approved and merged by the automation GitHub App once the checks are green; a pull request opened by anyone else needs approval from a different person, who also merges: **in rollout**.
 - Merge through the `app` route (GitHub App): **in rollout**. The image build in `docker-build.yaml` is **in use**.
 - After the build, image tags are updated through a pull request to the infrastructure repository (private), only in the DEV image list: **in rollout**.

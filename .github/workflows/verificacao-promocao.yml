@@ -1,0 +1,38 @@
+# Esqueleto da tarefa 4.2 da spec agentic-git-deploy-automation.
+# A lógica de verificação da promoção entra na tarefa 5.2, neste mesmo arquivo.
+# Nenhum repositório chama este workflow ainda.
+name: Verificacao_Promocao
+
+on:
+  workflow_call:
+    inputs:
+      ambiente:
+        description: Ambiente de destino da promoção (por exemplo, dev).
+        type: string
+        required: true
+      ref-orquestrador:
+        description: >-
+          Ref do dsp-core de onde vêm os scripts. O chamador deve passar o mesmo
+          SHA de 40 caracteres usado no uses:.
+        type: string
+        required: false
+        default: release/dev
+    secrets:
+      DEPLOY_APP_PRIVATE_KEY:
+        description: Chave privada do GitHub App de automação (a tarefa 5.2 define se é obrigatória).
+        required: false
+
+permissions: {}
+
+jobs:
+  esqueleto:
+    name: esqueleto
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Informar esqueleto
+        env:
+          AMBIENTE: ${{ inputs.ambiente }}
+          REF_ORQUESTRADOR: ${{ inputs.ref-orquestrador }}
+        run: |
+          echo "Verificacao_Promocao: esqueleto sem lógica (ambiente=${AMBIENTE}, ref-orquestrador=${REF_ORQUESTRADOR})"
