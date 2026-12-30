@@ -9,7 +9,12 @@ from typing import Iterable, Mapping, Sequence
 
 ROTULOS = ("deploy-automatico", "env-dev")
 LIMITE_SERVICOS_NA_BRANCH = 3
-IRMAOS_DSP = ("dsp-backend", "dsp-frontend", "dsp-gateway", "dsp-geoserver")
+IRMAOS_DSP = (
+    "dsp-backend",
+    "dsp-frontend",
+    "dsp-job-data-migration",
+    "dsp-job-geo-file-generation",
+)
 
 
 def _imagens_ordenadas(imagens: Sequence[Mapping[str, str]]) -> list[Mapping[str, str]]:
