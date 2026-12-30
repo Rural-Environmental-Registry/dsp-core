@@ -1,0 +1,22 @@
+# Fixture sintética (nomes e digests inventados) no formato do overlay DSP.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: exemplo-dev
+resources:
+  - ../../base
+patches:
+  - path: patch-exemplo.yaml
+images:
+  - name: ghcr.io/exemplo-org/app-backend
+    # 0.0.4-dev (exemplo release/dev). Rollback: 0.0.3-dev, digest sha256:1111111111111111111111111111111111111111111111111111111111111111
+    digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
+  - name: ghcr.io/exemplo-org/app-frontend
+    # 0.0.4-dev (exemplo release/dev). Rollback: digest 3333333333333333333333333333333333333333333333333333333333333333
+    digest: sha256:4444444444444444444444444444444444444444444444444444444444444444
+  - name: ghcr.io/exemplo-org/app-manual
+    # 0.0.1-dev (fixada à mão)
+    digest: sha256:5555555555555555555555555555555555555555555555555555555555555555
+  - name: ghcr.io/exemplo-org/app-db
+    newTag: 0.0.1-dev
+# Comentário depois do bloco images.
+#   kubectl create secret exemplo

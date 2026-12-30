@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: exemplo-rer-dev
+resources:
+  - gateway
+images:
+  - name: exemplo-gateway
+    newName: ghcr.io/exemplo-org/exemplo-gateway
+    # 1.0.2-dev (release/dev). Rollback: 1.0.1-dev, digest sha256:6666666666666666666666666666666666666666666666666666666666666666
+    digest: sha256:7777777777777777777777777777777777777777777777777777777777777777
+  - name: exemplo-geoserver
+    newName: ghcr.io/exemplo-org/exemplo-geoserver
+    newTag: 1.0.3-dev
