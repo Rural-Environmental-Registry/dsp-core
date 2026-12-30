@@ -80,6 +80,25 @@ Operational entry point of the DSP. It prepares databases, GeoServer, the nginx 
 
 Docker Compose, Bash, Python 3.
 
+## Promotion and deploy flow
+
+Each item is marked **in use** or **in rollout** (not working yet, tracked by the pilot plan).
+
+Structure:
+
+- GitHub Actions in the build workflow pinned by commit SHA, and Dependabot (`github-actions`) keeping them up to date: **in use**. See [`docker-build.yaml`](.github/workflows/docker-build.yaml) and [`dependabot.yml`](.github/dependabot.yml).
+- Reusable workflows hosted by this repository and called by the DSP service repositories (pinned by SHA): `verificacao-promocao.yml`, `fluxo-central-deploy.yml` and the sibling check (`Check_Irmaos_DSP`): **in rollout**.
+- Python package `scripts/rerdeploy/` and the `config/manifesto.yaml` manifest: **in rollout**.
+
+Process:
+
+- Changes go to `develop` first; promotion is a pull request from `develop` to `release/dev`: **in use** (manual).
+- Automatic promotion check (`verificacao-promocao.yml`): **in rollout**.
+- Approval by author: a pull request opened by the DTP team is approved and merged by the automation GitHub App once the checks are green; a pull request opened by anyone else needs approval from a different person, who also merges: **in rollout**.
+- Merge through the `app` route (GitHub App): **in rollout**. The image build in `docker-build.yaml` is **in use**.
+- After the build, image tags are updated through a pull request to the infrastructure repository (private), only in the DEV image list: **in rollout**.
+- No branch protection rule is changed by this flow; the rules are applied by the workflows and checks: **in use**.
+
 ## License
 
 [GNU General Public License v3.0](LICENSE)
