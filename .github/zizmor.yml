@@ -1,0 +1,6 @@
+# Configuração do zizmor (decisão 24): toda action precisa estar fixada por hash de commit.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "*": hash-pin
