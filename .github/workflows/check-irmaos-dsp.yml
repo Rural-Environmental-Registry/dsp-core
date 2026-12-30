@@ -1,0 +1,61 @@
+name: Check_Irmaos_DSP
+# Workflow reutilizável (somente leitura): verifica se os 4 repositórios irmãos do DSP
+# estão prontos para a promoção. Não comenta no PR (decisão 30): devolve `aprovado`,
+# `pendentes` (JSON) e `motivo` (texto) e escreve o resumo do job.
+# Chamado pela Verificacao_Promocao (regra R6); não é check obrigatório (decisão 20).
+on:
+  workflow_call:
+    inputs:
+      ref-orquestrador:
+        description: >-
+          Branch, tag ou SHA do dsp-core de onde vem o script. O padrão é release/dev,
+          para que o código executado nunca venha do PR em avaliação.
+        type: string
+        required: false
+        default: release/dev
+    outputs:
+      aprovado:
+        description: "true se nenhum irmão está pendente"
+        value: ${{ jobs.irmaos.outputs.aprovado }}
+      pendentes:
+        description: "JSON com a lista de irmãos pendentes e o motivo de cada um"
+        value: ${{ jobs.irmaos.outputs.pendentes }}
+      motivo:
+        description: "Texto com o motivo, uma linha"
+        value: ${{ jobs.irmaos.outputs.motivo }}
+permissions:
+  contents: read
+jobs:
+  irmaos:
+    name: Check_Irmaos_DSP
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+      contents: read
+      checks: read
+      statuses: read
+    outputs:
+      aprovado: ${{ steps.verificar.outputs.aprovado }}
+      pendentes: ${{ steps.verificar.outputs.pendentes }}
+      motivo: ${{ steps.verificar.outputs.motivo }}
+    steps:
+      # Em workflow_call, o checkout padrão traz o repositório do chamador. Por isso o
+      # script é buscado explicitamente do dsp-core, em ref-orquestrador, e não do PR.
+      - name: Checkout do script (dsp-core)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: Rural-Environmental-Registry/dsp-core
+          ref: ${{ inputs.ref-orquestrador }}
+          sparse-checkout: scripts/rerdeploy
+          persist-credentials: false
+      - name: Configurar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      # Grava as saídas antes de sair com código 1, então os outputs existem mesmo se reprovar.
+      - name: Verificar irmãos
+        id: verificar
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PYTHONPATH: scripts
+        run: python -m rerdeploy.irmaos_dsp

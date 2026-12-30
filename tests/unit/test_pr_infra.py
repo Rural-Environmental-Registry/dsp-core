@@ -52,3 +52,16 @@ def test_planejar():
     assert pr_infra.planejar(b, ["outra", b], False) == "atualizar"
     assert pr_infra.planejar(b, [{"headRefName": b}], False) == "atualizar"
     assert pr_infra.planejar(b, [b], True) == "nada"
+
+def test_irmaos_dsp_sao_os_4_corretos_e_aparecem_no_corpo():
+    assert pr_infra.IRMAOS_DSP == (
+        "dsp-backend",
+        "dsp-frontend",
+        "dsp-job-data-migration",
+        "dsp-job-geo-file-generation",
+    )
+    shas = {r: f"{i}" * 40 for i, r in enumerate(pr_infra.IRMAOS_DSP)}
+    texto = pr_infra.corpo(_contrato(), {}, shas)
+    for repo, sha in shas.items():
+        assert f"- {repo}: {sha}" in texto
+    assert "dsp-gateway:" not in texto and "dsp-geoserver:" not in texto
