@@ -21,7 +21,8 @@ on:
   workflow_dispatch:
 concurrency:
   group: dsp-docker-build-${{ github.ref }}
-  cancel-in-progress: true
+  # A segunda build do mesmo ref espera a primeira terminar (design A2).
+  cancel-in-progress: false
 env:
   REGISTRY: ghcr.io
 jobs:
@@ -30,6 +31,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      # Conteudo compacto do build-result.json, lido pelo Fluxo_Central_Deploy.
+      build-result: ${{ steps.build-result.outputs.json }}
     steps:
       - name: Checkout core (this repo)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -135,6 +139,42 @@ jobs:
               docker push "$LT"
             fi
           done
+      # Le o Digest das 9 imagens publicadas e os SHAs dos 4 irmaos, e grava o
+      # build-result.json (decisoes 23 e 25). Falha o job se algum Digest nao for lido.
+      - name: Generate build-result.json
+        id: build-result
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
+          RUN_ID: ${{ github.run_id }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.set-tag.outputs.tag }}
+          OWNER: ${{ steps.owner.outputs.owner }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet jsonschema==4.23.0
+          cd core/scripts
+          "$RUNNER_TEMP/venv/bin/python" -m rerdeploy.build_result \
+            --repositorio "$REPOSITORY" \
+            --commit "$COMMIT" \
+            --branch "$BRANCH" \
+            --run-id "$RUN_ID" \
+            --versao "$VERSION" \
+            --tag "$TAG" \
+            --owner "$OWNER" \
+            --base "$GITHUB_WORKSPACE/core" \
+            --saida "$GITHUB_WORKSPACE/build-result.json"
+          COMPACT="$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1])), separators=(",", ":")))' "$GITHUB_WORKSPACE/build-result.json")"
+          echo "json=${COMPACT}" >> "$GITHUB_OUTPUT"
+      - name: Upload build-result artifact
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-result
+          path: build-result.json
+          if-no-files-found: error
       - name: Summary
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
