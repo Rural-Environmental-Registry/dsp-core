@@ -923,6 +923,35 @@ apply_area_of_interest_schema_if_missing() {
   fi
 }
 
+dsp_matview_exists() {
+  local view="$1"
+  docker compose --env-file .env exec -T dsp-db \
+      psql -U "${DSP_DB_USER:-dsp}" -d "${DSP_DB_NAME:-dsp-db}" -tAc \
+      "SELECT 1 FROM pg_matviews WHERE schemaname = 'dsp' AND matviewname = '${view}'" \
+      2>/dev/null | grep -q '^1$'
+}
+
+# Init SQL in the dsp-db image only runs on an empty volume. Existing installs
+# get the totalizer views by applying the same file once (IF NOT EXISTS).
+apply_totalizer_matviews_if_missing() {
+  local sql="$ROOT_DIR/config/db/dsp-db/04_totalizer_matviews.sql"
+  if dsp_matview_exists mv_aoi_total_by_level3 && dsp_matview_exists mv_kpi_total_by_level3; then
+    return 0
+  fi
+  info "Applying totalizer materialized views on dsp-db..."
+  if [ ! -f "$sql" ]; then
+    error "Missing ${sql}"
+    exit 1
+  fi
+  if ! docker compose --env-file .env exec -T dsp-db \
+      psql -U "${DSP_DB_USER:-dsp}" -d "${DSP_DB_NAME:-dsp-db}" -v ON_ERROR_STOP=1 \
+      < "$sql"; then
+    error "Failed to apply totalizer materialized views on dsp-db."
+    docker compose --env-file .env logs --tail 40 dsp-db || true
+    exit 1
+  fi
+}
+
 validate_positive_integer() {
   local label="$1"
   local value="$2"
@@ -1498,6 +1527,31 @@ is_geo_wait_for_first_load_mode() {
   [ "${DSP_GEO_FILE_GENERATION_EXECUTION_MODE:-continuous}" = "wait-for-first-load" ]
 }
 
+# dsp-job-geo-file-generation left Exited(0) after a one-shot or wait-for-first-load run.
+geo_file_job_batch_completed() {
+  local state code
+  state="$(docker inspect -f '{{.State.Status}}' dsp-job-geo-file-generation 2>/dev/null)" || return 1
+  code="$(docker inspect -f '{{.State.ExitCode}}' dsp-job-geo-file-generation 2>/dev/null)" || return 1
+  [ "$state" = "exited" ] && [ "$code" = "0" ]
+}
+
+# Geo job container must be running before ./start.sh (cron daemon or waiter).
+geo_file_generation_infra_required() {
+  if ! is_object_storage_stack_enabled; then
+    return 1
+  fi
+  if is_recurring_geo_file_generation_mode; then
+    return 0
+  fi
+  if is_geo_wait_for_first_load_mode; then
+    if geo_file_job_batch_completed && first_data_load_marker_exists; then
+      return 1
+    fi
+    return 0
+  fi
+  return 1
+}
+
 # Auxiliary marker volume runs use --rm (no need to keep containers for docker logs).
 # One-shot migration (run_migration_job_once) uses compose up on dsp-job-migration (container kept Exited for logs).
 mark_first_data_load_ready() {
@@ -1642,6 +1696,12 @@ start_object_storage_service() {
 start_geo_file_generation_service() {
   info "Starting geo file generation service (profile=object-storage)..."
   wait_for_geo_file_generation_schema
+  # One-shot runs set restart=no and EXECUTION_MODE=once on the container; recreate so .env continuous/cron applies.
+  local state=""
+  state="$(docker inspect -f '{{.State.Status}}' dsp-job-geo-file-generation 2>/dev/null || true)"
+  if [ -n "$state" ] && [ "$state" != "running" ]; then
+    remove_stale_compose_run_container "dsp-job-geo-file-generation"
+  fi
   docker compose --env-file .env --profile object-storage up -d --build dsp-job-geo-file-generation
   ok "Geo file generation service ready (cron=${DSP_GEO_FILE_GENERATION_CRON:-0 2 * * *})"
 }
@@ -1838,6 +1898,7 @@ start_databases_and_wait() {
   ok "dsp-geoserver-db ready"
 
   apply_area_of_interest_schema_if_missing
+  apply_totalizer_matviews_if_missing
 
   ok "Databases are ready"
 }
@@ -1920,8 +1981,27 @@ setup_infra_required_services() {
   fi
 
   printf '%s\n' dsp-object-storage
-  if is_recurring_geo_file_generation_mode || is_geo_wait_for_first_load_mode; then
+  if geo_file_generation_infra_required; then
     printf '%s\n' dsp-job-geo-file-generation
+  fi
+}
+
+# Brings the recurring geo cron container back after a finished one-shot (Exited 0, restart=no).
+ensure_geo_file_generation_infra_for_start() {
+  if ! geo_file_generation_infra_required; then
+    return 0
+  fi
+  load_stack_service_statuses true
+  if is_setup_infra_service_ready "dsp-job-geo-file-generation"; then
+    return 0
+  fi
+  if is_recurring_geo_file_generation_mode; then
+    info "Geo file job is not running (often after initial one-shot) — starting recurring service..."
+    start_geo_file_generation_service
+    return 0
+  fi
+  if is_geo_wait_for_first_load_mode && ! first_data_load_marker_exists; then
+    start_geo_file_generation_wait_service
   fi
 }
 
@@ -1954,7 +2034,7 @@ print_infra_recovery_hint() {
   fi
   if is_object_storage_stack_enabled; then
     services="${services} dsp-object-storage"
-    if is_recurring_geo_file_generation_mode || is_geo_wait_for_first_load_mode; then
+    if geo_file_generation_infra_required; then
       services="${services} dsp-job-geo-file-generation"
     fi
   fi
@@ -1979,6 +2059,8 @@ require_setup_infra_ready() {
 
   if is_demo_stack_mode || is_quickstart_configured; then
     info "Demonstration stack: checking DBs and GeoServers only."
+  else
+    ensure_geo_file_generation_infra_for_start
   fi
 
   while [ "$attempt" -lt "$max_attempts" ]; do
@@ -2014,11 +2096,18 @@ require_setup_infra_ready() {
   exit 1
 }
 
-# Starts backend, frontend and gateway without compose depends_on (DBs/GeoServers).
+# DSP_START_BUILD=1|true — rebuild images (first install or after code/config in Dockerfile context).
 start_application_stack() {
-  info "Building and starting application containers..."
+  local -a up_args=(-d --no-deps)
+
   # --no-deps: do not start DBs/GeoServers via depends_on; infra was validated earlier.
-  docker compose --env-file .env up -d --build --no-deps dsp-backend dsp-frontend
+  if [ "${DSP_START_BUILD:-}" = "1" ] || [ "${DSP_START_BUILD:-}" = "true" ]; then
+    up_args+=(--build)
+    info "Building and starting application containers..."
+  else
+    info "Starting application containers (reuse images; DSP_START_BUILD=1 to rebuild)..."
+  fi
+  docker compose --env-file .env up "${up_args[@]}" dsp-backend dsp-frontend
   ok "Backend and frontend are running"
   start_gateway
 }
@@ -2112,7 +2201,10 @@ print_stack_service_status() {
 stack_required_services() {
   local -a services=("${STACK_REQUIRED_SERVICES[@]}")
   if is_object_storage_stack_enabled; then
-    services+=(dsp-object-storage dsp-job-geo-file-generation)
+    services+=(dsp-object-storage)
+    if geo_file_generation_infra_required; then
+      services+=(dsp-job-geo-file-generation)
+    fi
   fi
   printf '%s\n' "${services[@]}"
 }
@@ -2833,10 +2925,16 @@ start_gateway() {
   local base_url
   base_url="$(dsp_public_base_url)"
   local i
+  local -a up_args=(-d --no-deps)
 
   # --no-deps: do not restart GeoServers/backend only because of gateway depends_on.
-  info "Building and starting gateway (nginx)..."
-  docker compose --env-file .env up -d --build --no-deps dsp-gateway
+  if [ "${DSP_START_BUILD:-}" = "1" ] || [ "${DSP_START_BUILD:-}" = "true" ]; then
+    up_args+=(--build)
+    info "Building and starting gateway (nginx)..."
+  else
+    info "Starting gateway (nginx)..."
+  fi
+  docker compose --env-file .env up "${up_args[@]}" dsp-gateway
   ok "Gateway container started"
 
   info "Waiting for the gateway at ${base_url}/gateway/health ..."
@@ -2930,6 +3028,7 @@ print_stack_usage_hints() {
   echo ""
   echo "Application only (backend, frontend, gateway): ./start.sh"
   echo "  Requires infrastructure running; if you ran compose down, use the compose command printed when ./start.sh fails."
+  echo "  Rebuild app images: DSP_START_BUILD=1 ./start.sh"
   echo ""
   echo "Rebuild frontend only: docker compose up -d --build dsp-frontend"
   echo "Logs:       docker compose logs -f"

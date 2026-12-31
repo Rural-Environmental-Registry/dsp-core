@@ -398,3 +398,6 @@ INSERT INTO dsp.kpi_measure (area_of_interest_id, value, kpi_name) VALUES ('DEMO
 INSERT INTO dsp.kpi_measure (area_of_interest_id, value, kpi_name) VALUES ('DEMO-052', 111.34, 'consolidated_area');
 INSERT INTO dsp.kpi_measure (area_of_interest_id, value, kpi_name) VALUES ('DEMO-053', 1792.14, 'consolidated_area');
 INSERT INTO dsp.kpi_measure (area_of_interest_id, value, kpi_name) VALUES ('DEMO-054', 219.98, 'consolidated_area');
+
+REFRESH MATERIALIZED VIEW dsp.mv_aoi_total_by_level3;
+REFRESH MATERIALIZED VIEW dsp.mv_kpi_total_by_level3;

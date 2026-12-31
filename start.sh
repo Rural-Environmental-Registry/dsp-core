@@ -39,11 +39,6 @@ MIGRATION_CONFIG="$(dsp_migration_config_dir)/application/application.yaml"
 start_geoserver_exhibition "up" "$MIGRATION_CONFIG"
 start_geoserver_download "up"
 
-info "Building and starting application containers..."
-docker compose --env-file .env up -d --build --force-recreate dsp-backend dsp-frontend
-ok "Backend and frontend are running"
-
-start_gateway
 start_application_stack
 
 print_stack_summary

@@ -35,6 +35,8 @@ CSV downloads (`outputFormat=csv`) use UTC timestamps `yyyy-MM-dd'T'HH:mm:ss'Z'`
 
 Same FeatureTypes as Exhibition (from `mapLayersConfig.json`). Populate does **not** create tables — it only publishes layers for tables already in `dsp-geoserver-db`.
 
+For each base table in `dsp` that has `area_of_interest_id` (other than `area_of_interest` itself), populate also creates `dsp.v_<table>_l3` and publishes it on this GeoServer only. The view joins the layer to the property and exposes `territory_level_3_id`, so an L3 download does not send the property id list. Exhibition does not publish these views.
+
 ## Manual populate
 
 ```bash
