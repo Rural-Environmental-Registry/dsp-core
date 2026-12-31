@@ -1,6 +1,10 @@
-# Esqueleto da tarefa 4.2 da spec agentic-git-deploy-automation.
-# A lógica de verificação da promoção entra na tarefa 5.2, neste mesmo arquivo.
-# Nenhum repositório chama este workflow ainda.
+# Verificacao_Promocao (tarefa 5.2 da spec agentic-git-deploy-automation).
+# Workflow reutilizável chamado, por pull_request_target, pelos repositórios do DSP para
+# avaliar o PR_Promocao de develop para release/<ambiente> (regras R1 a R9, design C2).
+# A decisão é determinística (scripts/rerdeploy/promocao.py) e nunca depende de IA.
+# Este workflow nunca faz checkout do código do PR: só dos scripts do orquestrador, em
+# ref-orquestrador, e só lê metadados do PR pela API. Nenhuma proteção de branch é usada
+# (decisão 20); as regras são aplicadas aqui.
 name: Verificacao_Promocao
 
 on:
@@ -17,22 +21,144 @@ on:
         type: string
         required: false
         default: release/dev
+      app-client-id:
+        description: >-
+          Client ID do GitHub App de automação. Se vazio, usa a variável
+          DEPLOY_APP_CLIENT_ID do contexto vars (decisão 25).
+        type: string
+        required: false
+        default: ""
+      sufixos-host-internos:
+        description: >-
+          Sufixos de DNS internos, separados por vírgula, a mascarar no comentário
+          (somando-se aos sufixos genéricos do módulo sanitizar).
+        type: string
+        required: false
+        default: ""
     secrets:
       DEPLOY_APP_PRIVATE_KEY:
-        description: Chave privada do GitHub App de automação (a tarefa 5.2 define se é obrigatória).
-        required: false
+        description: Chave privada do GitHub App de automação.
+        required: true
 
 permissions: {}
 
 jobs:
-  esqueleto:
-    name: esqueleto
+  verificar:
+    name: Verificacao_Promocao
     runs-on: ubuntu-latest
-    permissions: {}
+    timeout-minutes: 60
+    # Uma avaliação por PR: um novo synchronize cancela a que ainda espera checks.
+    concurrency:
+      group: verificacao-promocao-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: read
+      statuses: read
     steps:
-      - name: Informar esqueleto
+      # Em workflow_call o checkout padrão traria o repositório do chamador (e o código
+      # do PR). Por isso os scripts vêm do dsp-core, em ref-orquestrador, e só o necessário.
+      - name: Checkout dos scripts (dsp-core)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: Rural-Environmental-Registry/dsp-core
+          ref: ${{ inputs.ref-orquestrador }}
+          sparse-checkout: |
+            /scripts/rerdeploy/
+            /config/manifesto.yaml
+            /schema/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Configurar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: python -m pip install pyyaml==6.0.2 jsonschema==4.23.0
+
+      # Token 1: só leitura, só no rer-infra, para ler autorizados.yaml (decisão 31).
+      - name: Gerar token do App (leitura do rer-infra)
+        id: token-infra
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ inputs.app-client-id || vars.DEPLOY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DEPLOY_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: rer-infra
+          permission-contents: read
+
+      # R6 só existe no dsp-core. Roda o módulo direto, com os scripts já baixados.
+      # continue-on-error: o módulo grava as saídas antes de sair com 1, e a avaliação
+      # transforma o resultado em regra.
+      - name: Verificar irmãos do DSP (R6)
+        id: irmaos
+        if: github.repository == 'Rural-Environmental-Registry/dsp-core'
+        continue-on-error: true
         env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PYTHONPATH: scripts
+        run: python -m rerdeploy.irmaos_dsp
+
+      - name: Avaliar a promoção e comentar no PR
+        id: avaliar
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          INFRA_TOKEN: ${{ steps.token-infra.outputs.token }}
+          APP_LOGIN: ${{ steps.token-infra.outputs.app-slug }}[bot]
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           AMBIENTE: ${{ inputs.ambiente }}
-          REF_ORQUESTRADOR: ${{ inputs.ref-orquestrador }}
+          SUFIXOS_HOST_INTERNOS: ${{ inputs.sufixos-host-internos }}
+          IRMAOS_APROVADO: ${{ steps.irmaos.outputs.aprovado }}
+          IRMAOS_PENDENTES: ${{ steps.irmaos.outputs.pendentes }}
+          IRMAOS_MOTIVO: ${{ steps.irmaos.outputs.motivo }}
+          PROMOCAO_DECISAO: ${{ runner.temp }}/promocao-decisao.json
+          PYTHONPATH: scripts
+        run: python -m rerdeploy.promocao avaliar
+
+      # Token 2: escrita no repositório chamador, só quando há o que aprovar, mesclar ou descartar.
+      - name: Gerar token do App (aprovar, mesclar e descartar)
+        id: token-app
+        if: steps.avaliar.outputs.aprovar == 'true' || steps.avaliar.outputs.descartar == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ inputs.app-client-id || vars.DEPLOY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DEPLOY_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-pull-requests: write
+          permission-contents: write
+
+      - name: Descartar aprovação do App que ficou velha
+        if: steps.avaliar.outputs.descartar == 'true'
+        env:
+          APP_TOKEN: ${{ steps.token-app.outputs.token }}
+          PROMOCAO_DECISAO: ${{ runner.temp }}/promocao-decisao.json
+          PYTHONPATH: scripts
+        run: python -m rerdeploy.promocao descartar
+
+      - name: Aprovar o PR como App
+        if: steps.avaliar.outputs.aprovar == 'true'
+        env:
+          APP_TOKEN: ${{ steps.token-app.outputs.token }}
+          PROMOCAO_DECISAO: ${{ runner.temp }}/promocao-decisao.json
+          PYTHONPATH: scripts
+        run: python -m rerdeploy.promocao aprovar
+
+      - name: Mesclar o PR como App (merge commit, sem --admin)
+        if: steps.avaliar.outputs.aprovar == 'true'
+        env:
+          APP_TOKEN: ${{ steps.token-app.outputs.token }}
+          PROMOCAO_DECISAO: ${{ runner.temp }}/promocao-decisao.json
+          PYTHONPATH: scripts
+        run: python -m rerdeploy.promocao mesclar
+
+      # O check termina vermelho quando a aprovação automática não foi liberada.
+      # O motivo de cada regra está no comentário do PR e no resumo do job.
+      - name: Concluir
+        if: steps.avaliar.outputs.aprovar != 'true'
         run: |
-          echo "Verificacao_Promocao: esqueleto sem lógica (ambiente=${AMBIENTE}, ref-orquestrador=${REF_ORQUESTRADOR})"
+          echo "::error::Sem aprovação automática. O PR segue para aprovação humana. Veja o comentário do PR e o resumo do job."
+          exit 1

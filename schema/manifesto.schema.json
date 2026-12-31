@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Manifesto_Fluxo",
+  "description": "Regras por ambiente do fluxo de promoção e deploy (versão mínima da tarefa 5.2).",
+  "type": "object",
+  "required": ["versao_esquema", "ambientes"],
+  "properties": {
+    "versao_esquema": { "const": 1 },
+    "ambientes": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+      "additionalProperties": { "$ref": "#/$defs/ambiente" }
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "ambiente": {
+      "type": "object",
+      "required": ["habilitado"],
+      "properties": {
+        "habilitado": { "type": "boolean" },
+        "aprovacao_automatica": { "type": "boolean" },
+        "espera_checks_min": { "type": "integer", "minimum": 0, "maximum": 240 }
+      },
+      "additionalProperties": true
+    }
+  }
+}

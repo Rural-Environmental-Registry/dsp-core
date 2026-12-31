@@ -1,0 +1,13 @@
+# Manifesto_Fluxo do dsp-core (decisão 31 da spec agentic-git-deploy-automation).
+# Versão mínima criada pela tarefa 5.2 para a Verificacao_Promocao. A tarefa 5.1
+# acrescenta os demais campos (gatilho, aprovacoes_humanas_pr_infra, merge_pr_infra,
+# timeouts_min) neste arquivo e em schema/manifesto.schema.json.
+# A lista de logins autorizados não fica aqui: está no rer-infra (autorizados.yaml).
+versao_esquema: 1
+ambientes:
+  dev:
+    habilitado: true
+    aprovacao_automatica: true   # requisito 28; decisões 22 e 25
+    espera_checks_min: 30        # regra R2: espera máxima pelos checks pendentes (decisão 31)
+  qa:
+    habilitado: false            # evolução futura
