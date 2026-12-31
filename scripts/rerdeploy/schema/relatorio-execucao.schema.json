@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "relatorio-execucao",
+  "description": "Relatorio_Execucao do fluxo de deploy: veredito, etapas, identificadores, links, divergências e riscos aceitos. Só identificadores e links; sem segredos.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "versao_esquema", "execucao_id", "produto", "ambiente", "inicio", "fim",
+    "repositorios", "identificadores", "links", "etapas", "pre_condicoes",
+    "divergencias_abertas", "riscos_aceitos", "status_final", "pendencias"
+  ],
+  "properties": {
+    "versao_esquema": { "const": 1 },
+    "execucao_id": { "type": "string", "minLength": 1 },
+    "produto": { "enum": ["rer", "dsp"] },
+    "ambiente": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "inicio": { "type": "string", "format": "date-time" },
+    "fim": { "type": "string", "format": "date-time" },
+    "repositorios": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["nome", "branch", "head"],
+        "properties": {
+          "nome": { "type": "string", "minLength": 1 },
+          "branch": { "type": "string", "minLength": 1 },
+          "head": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "identificadores": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pr_promocao": { "type": "integer", "minimum": 0 },
+        "pr_infra": { "type": "integer", "minimum": 0 },
+        "run_id": { "type": "integer", "minimum": 0 },
+        "sha_merge": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" }
+      }
+    },
+    "links": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "etapas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["nome", "status", "agente", "fonte", "ids", "evidencias"],
+        "properties": {
+          "nome": { "enum": ["PR", "MERGE", "BUILD", "MANIFESTO", "SYNC", "VERIFICACAO"] },
+          "status": { "enum": ["SUCESSO", "FALHA", "NAO_VERIFICADO"] },
+          "agente": { "enum": ["github", "kiro", "humano"] },
+          "fonte": { "type": "string" },
+          "motivo": { "type": "string" },
+          "ids": {
+            "type": "object",
+            "additionalProperties": { "type": ["string", "integer", "null"] }
+          },
+          "evidencias": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+        }
+      }
+    },
+    "pre_condicoes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["nome", "ok"],
+        "properties": {
+          "nome": { "type": "string", "minLength": 1 },
+          "ok": { "type": "boolean" }
+        }
+      }
+    },
+    "divergencias_abertas": { "type": "array", "items": { "type": "string" } },
+    "riscos_aceitos": { "type": "array", "items": { "type": "string" } },
+    "status_final": { "enum": ["SUCESSO", "FALHA", "NAO_VERIFICADO"] },
+    "pendencias": { "type": "array", "items": { "type": "string" } }
+  }
+}
